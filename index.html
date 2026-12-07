@@ -1,0 +1,937 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AKR CHRONO VISION v0.1 TEST</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #101010;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+}
+
+header {
+    background: #080808;
+    border-bottom: 4px solid #e31824;
+    padding: 18px 10px;
+    text-align: center;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 27px;
+    font-weight: 900;
+}
+
+.red {
+    color: #ed202d;
+}
+
+.version {
+    color: #999;
+    font-size: 11px;
+    letter-spacing: 3px;
+    margin-top: 6px;
+}
+
+main {
+    max-width: 900px;
+    margin: auto;
+    padding: 12px;
+}
+
+.clock {
+    background: #050505;
+    border: 1px solid #333;
+    border-radius: 10px;
+    text-align: center;
+    font-size: clamp(30px, 8vw, 58px);
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    color: #36ed75;
+    padding: 15px 5px;
+    margin-bottom: 10px;
+}
+
+.camera {
+    position: relative;
+    background: #000;
+    border: 2px solid #444;
+    border-radius: 10px;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+}
+
+video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: fill;
+}
+
+#zone {
+    position: absolute;
+    left: 40%;
+    top: 20%;
+    width: 20%;
+    height: 60%;
+    border: 2px dashed #38ff78;
+    background: rgba(30, 255, 100, 0.08);
+    pointer-events: none;
+}
+
+#zone.detected {
+    border-color: #ff2222;
+    background: rgba(255, 0, 0, 0.2);
+}
+
+.status {
+    margin-top: 10px;
+    padding: 16px 8px;
+    text-align: center;
+    font-size: 21px;
+    font-weight: 900;
+    border-radius: 8px;
+    background: #333;
+}
+
+.armed {
+    background: #12652e;
+}
+
+.detected {
+    background: #b9000c;
+}
+
+.waiting {
+    background: #8a5700;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.stat {
+    background: #1d1d1d;
+    border: 1px solid #333;
+    border-radius: 8px;
+    text-align: center;
+    padding: 12px 3px;
+}
+
+.stat small {
+    color: #aaa;
+    font-size: 10px;
+}
+
+.stat strong {
+    display: block;
+    font-size: 26px;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.panel {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 15px;
+    margin-top: 12px;
+}
+
+.panel h2 {
+    margin: 0 0 15px;
+    font-size: 15px;
+    letter-spacing: 1px;
+}
+
+.setting {
+    margin-bottom: 18px;
+}
+
+.setting label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: #e31824;
+}
+
+.meter {
+    background: #333;
+    height: 15px;
+    border-radius: 5px;
+    overflow: hidden;
+    margin-top: 10px;
+}
+
+#meterFill {
+    height: 100%;
+    width: 0;
+    background: #2ed66b;
+}
+
+.buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+button {
+    border: 0;
+    border-radius: 7px;
+    padding: 16px 8px;
+    color: white;
+    background: #333;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.4;
+}
+
+.primary {
+    background: #d71920;
+}
+
+.green {
+    background: #176d36;
+}
+
+#history {
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.record {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 5px;
+    border-bottom: 1px solid #333;
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+}
+
+.note {
+    color: #999;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #777;
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>AKR CHRONO <span class="red">VISION</span></h1>
+    <div class="version">v0.1 · PROTOTYP TESTOWY</div>
+</header>
+
+<main>
+
+    <div class="clock" id="clock">00:00:00.000</div>
+
+    <div class="camera">
+        <video id="video" autoplay muted playsinline></video>
+        <div id="zone"></div>
+    </div>
+
+    <div class="status" id="status">
+        KAMERA WYŁĄCZONA
+    </div>
+
+    <div class="stats">
+        <div class="stat">
+            <small>POJAZDY / IMPULSY</small>
+            <strong id="counter">0</strong>
+        </div>
+
+        <div class="stat">
+            <small>ANALIZA FPS</small>
+            <strong id="fps">0</strong>
+        </div>
+
+        <div class="stat">
+            <small>ZMIANA OBRAZU</small>
+            <strong id="motion">0%</strong>
+        </div>
+    </div>
+
+    <div class="meter">
+        <div id="meterFill"></div>
+    </div>
+
+    <div class="buttons">
+        <button class="primary" id="startBtn">
+            URUCHOM KAMERĘ
+        </button>
+
+        <button class="green" id="calibrateBtn" disabled>
+            KALIBRUJ PUSTĄ DROGĘ
+        </button>
+
+        <button id="stopBtn" disabled>
+            ZATRZYMAJ KAMERĘ
+        </button>
+
+        <button id="resetBtn">
+            WYZERUJ POMIARY
+        </button>
+    </div>
+
+    <div class="panel">
+        <h2>USTAWIENIA DETEKCJI</h2>
+
+        <div class="setting">
+            <label>
+                CZUŁOŚĆ OBRAZU
+                <span id="sensitivityValue">65%</span>
+            </label>
+            <input id="sensitivity" type="range"
+                   min="1" max="100" value="65">
+        </div>
+
+        <div class="setting">
+            <label>
+                MINIMALNA ZMIANA OBRAZU
+                <span id="thresholdValue">15%</span>
+            </label>
+            <input id="threshold" type="range"
+                   min="1" max="80" value="15">
+        </div>
+
+        <div class="setting">
+            <label>
+                SZEROKOŚĆ STREFY
+                <span id="widthValue">20%</span>
+            </label>
+            <input id="zoneWidth" type="range"
+                   min="5" max="100" value="20">
+        </div>
+
+        <div class="setting">
+            <label>
+                WYSOKOŚĆ STREFY
+                <span id="heightValue">60%</span>
+            </label>
+            <input id="zoneHeight" type="range"
+                   min="10" max="100" value="60">
+        </div>
+
+        <div class="setting">
+            <label>
+                POŁOŻENIE STREFY W PIONIE
+                <span id="positionValue">50%</span>
+            </label>
+            <input id="zonePosition" type="range"
+                   min="0" max="100" value="50">
+        </div>
+
+        <div class="setting">
+            <label>
+                CZAS PONOWNEGO UZBROJENIA
+                <span id="rearmValue">300 ms</span>
+            </label>
+            <input id="rearm" type="range"
+                   min="100" max="2000"
+                   step="50" value="300">
+        </div>
+
+        <div class="note">
+            Po zmianie położenia lub wielkości strefy
+            wykonaj ponowną kalibrację pustej drogi.
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>HISTORIA IMPULSÓW</h2>
+
+        <div id="history">
+            <div class="note">Brak pomiarów</div>
+        </div>
+
+        <div class="buttons">
+            <button id="exportBtn">
+                EKSPORT CSV
+            </button>
+        </div>
+    </div>
+
+    <div class="panel note">
+        TRYB TESTOWY – BRAK POŁĄCZENIA Z SYSTEMEM AKR.
+        Obraz jest analizowany lokalnie.
+        Zdjęcia i nagrania nie są zapisywane.
+        Czas pochodzi z zegara telefonu i nie jest
+        jeszcze zsynchronizowany z systemem rajdowym.
+    </div>
+
+</main>
+
+<footer>AKR WYNIKI LIVE · CHRONO VISION</footer>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+const video = $("video");
+const zone = $("zone");
+
+const canvas = document.createElement("canvas");
+canvas.width = 160;
+canvas.height = 120;
+
+const ctx = canvas.getContext("2d", {
+    willReadFrequently: true
+});
+
+let stream = null;
+let running = false;
+let starting = false;
+let reference = null;
+let state = "OFF";
+let clearSince = null;
+let records = [];
+let frameCount = 0;
+let fpsSince = performance.now();
+let lastMediaTime = -1;
+let generation = 0;
+let frameHandle = null;
+let frameMode = "";
+let wakeLock = null;
+
+function formatTime(epoch) {
+    const d = new Date(epoch);
+    const pad = (v, n = 2) => String(v).padStart(n, "0");
+
+    return pad(d.getHours()) + ":" +
+           pad(d.getMinutes()) + ":" +
+           pad(d.getSeconds()) + "." +
+           pad(d.getMilliseconds(), 3);
+}
+
+setInterval(() => {
+    $("clock").textContent = formatTime(Date.now());
+}, 20);
+
+function setStatus(text, css = "") {
+    $("status").textContent = text;
+    $("status").className = "status " + css;
+}
+
+function getZone() {
+    const width = Number($("zoneWidth").value);
+    const height = Number($("zoneHeight").value);
+    const position = Number($("zonePosition").value);
+
+    return {
+        x: (100 - width) / 2,
+        y: (100 - height) * position / 100,
+        width,
+        height
+    };
+}
+
+function updateZone() {
+    const z = getZone();
+
+    zone.style.left = z.x + "%";
+    zone.style.top = z.y + "%";
+    zone.style.width = z.width + "%";
+    zone.style.height = z.height + "%";
+}
+
+function invalidateCalibration() {
+    reference = null;
+    clearSince = null;
+    zone.classList.remove("detected");
+    $("motion").textContent = "0%";
+    $("meterFill").style.width = "0%";
+
+    if (running) {
+        state = "CALIBRATION";
+        setStatus("SKALIBRUJ PUSTĄ DROGĘ", "waiting");
+    }
+}
+
+function bindSlider(id, valueId, unit, geometry = false) {
+    $(id).addEventListener("input", () => {
+        $(valueId).textContent = $(id).value + unit;
+
+        if (geometry) {
+            updateZone();
+            invalidateCalibration();
+        }
+    });
+}
+
+bindSlider("sensitivity", "sensitivityValue", "%");
+bindSlider("threshold", "thresholdValue", "%");
+bindSlider("zoneWidth", "widthValue", "%", true);
+bindSlider("zoneHeight", "heightValue", "%", true);
+bindSlider("zonePosition", "positionValue", "%", true);
+bindSlider("rearm", "rearmValue", " ms");
+
+updateZone();
+
+async function requestWakeLock() {
+    if (!running || document.hidden || !navigator.wakeLock) {
+        return;
+    }
+
+    try {
+        if (!wakeLock || wakeLock.released) {
+            const lock = await navigator.wakeLock.request("screen");
+
+            if (running) {
+                wakeLock = lock;
+            } else {
+                await lock.release();
+            }
+        }
+    } catch (error) {
+        console.warn("Wake Lock:", error);
+    }
+}
+
+function getFrame() {
+    const z = getZone();
+
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+
+    if (!vw || !vh) return null;
+
+    ctx.drawImage(
+        video,
+        vw * z.x / 100,
+        vh * z.y / 100,
+        vw * z.width / 100,
+        vh * z.height / 100,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    return ctx.getImageData(
+        0, 0, canvas.width, canvas.height
+    ).data;
+}
+
+function calibrate() {
+    if (!running) return;
+
+    try {
+        const frame = getFrame();
+
+        if (!frame) {
+            setStatus("BRAK OBRAZU Z KAMERY", "waiting");
+            return;
+        }
+
+        reference = new Uint8ClampedArray(frame);
+        state = "ARMED";
+        clearSince = null;
+
+        zone.classList.remove("detected");
+
+        setStatus("UZBROJONY", "armed");
+
+    } catch (error) {
+        setStatus("BŁĄD KALIBRACJI", "detected");
+        console.error(error);
+    }
+}
+
+function calculateMotion(current, background) {
+    const sensitivity = Number($("sensitivity").value);
+
+    const pixelThreshold =
+        8 + (100 - sensitivity) * 0.7;
+
+    let changed = 0;
+    const pixels = current.length / 4;
+
+    for (let i = 0; i < current.length; i += 4) {
+        const difference = (
+            Math.abs(current[i] - background[i]) +
+            Math.abs(current[i + 1] - background[i + 1]) +
+            Math.abs(current[i + 2] - background[i + 2])
+        ) / 3;
+
+        if (difference > pixelThreshold) {
+            changed++;
+        }
+    }
+
+    return changed / pixels * 100;
+}
+
+function saveImpulse(epoch, motion, metadata) {
+    const record = {
+        id: typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : Date.now() + "-" + Math.random(),
+        epoch,
+        time: formatTime(epoch),
+        iso: new Date(epoch).toISOString(),
+        motion: motion.toFixed(2),
+        fps: $("fps").textContent,
+        mediaTime: metadata &&
+                   Number.isFinite(metadata.mediaTime)
+            ? metadata.mediaTime.toFixed(6)
+            : "",
+        source: "CHRONO_VISION_TEST"
+    };
+
+    records.push(record);
+
+    $("counter").textContent = records.length;
+
+    const row = document.createElement("div");
+    row.className = "record";
+
+    const left = document.createElement("span");
+    left.textContent = "#" + records.length +
+                       " · " + record.time;
+
+    const right = document.createElement("span");
+    right.textContent = record.motion + "%";
+
+    row.append(left, right);
+
+    if (records.length === 1) {
+        $("history").textContent = "";
+    }
+
+    $("history").prepend(row);
+}
+
+function analyzeFrame(now, metadata) {
+    frameCount++;
+
+    const elapsed = now - fpsSince;
+
+    if (elapsed >= 1000) {
+        $("fps").textContent =
+            (frameCount * 1000 / elapsed).toFixed(1);
+
+        frameCount = 0;
+        fpsSince = now;
+    }
+
+    if (!reference || document.hidden) return;
+
+    // Czas dostępności klatki do analizy.
+    // Nie jest to jeszcze czas ekspozycji matrycy.
+    const epoch = Math.round(
+        Date.now() - (performance.now() - now)
+    );
+
+    const frame = getFrame();
+    if (!frame) return;
+
+    const motion = calculateMotion(frame, reference);
+
+    const threshold = Number($("threshold").value);
+    const releaseThreshold = threshold * 0.45;
+
+    $("motion").textContent = motion.toFixed(1) + "%";
+    $("meterFill").style.width = Math.min(100, motion) + "%";
+
+    $("meterFill").style.background =
+        motion >= threshold ? "#ed202d" : "#2ed66b";
+
+    if (state === "ARMED" && motion >= threshold) {
+
+        state = "DETECTED";
+        clearSince = null;
+
+        saveImpulse(epoch, motion, metadata);
+
+        zone.classList.add("detected");
+        setStatus("WYKRYTO OBIEKT – POMIAR", "detected");
+
+    } else if (state === "DETECTED") {
+
+        if (motion <= releaseThreshold) {
+
+            if (clearSince === null) {
+                clearSince = now;
+            }
+
+            const rearmTime = Number($("rearm").value);
+
+            setStatus("OCZEKIWANIE NA PUSTĄ STREFĘ", "waiting");
+
+            if (now - clearSince >= rearmTime) {
+                state = "ARMED";
+                clearSince = null;
+
+                zone.classList.remove("detected");
+                setStatus("UZBROJONY", "armed");
+            }
+
+        } else {
+            clearSince = null;
+            setStatus("OBIEKT W STREFIE – BLOKADA", "detected");
+        }
+    }
+}
+
+function scheduleFrame(token) {
+    if (!running || token !== generation) return;
+
+    if (typeof video.requestVideoFrameCallback === "function") {
+
+        frameMode = "video";
+
+        frameHandle = video.requestVideoFrameCallback(
+            (now, metadata) => {
+                if (!running || token !== generation) return;
+
+                try {
+                    analyzeFrame(now, metadata);
+                    scheduleFrame(token);
+                } catch (error) {
+                    console.error(error);
+                    stopCamera();
+                    setStatus("BŁĄD ANALIZY OBRAZU", "detected");
+                }
+            }
+        );
+
+    } else {
+
+        frameMode = "animation";
+
+        frameHandle = requestAnimationFrame(now => {
+            if (!running || token !== generation) return;
+
+            try {
+                if (video.currentTime !== lastMediaTime) {
+                    lastMediaTime = video.currentTime;
+                    analyzeFrame(now, null);
+                }
+
+                scheduleFrame(token);
+
+            } catch (error) {
+                console.error(error);
+                stopCamera();
+                setStatus("BŁĄD ANALIZY OBRAZU", "detected");
+            }
+        });
+    }
+}
+
+async function startCamera() {
+    if (running || starting) return;
+
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+        setStatus("WYMAGANE HTTPS I DOSTĘP DO KAMERY", "detected");
+        return;
+    }
+
+    starting = true;
+    $("startBtn").disabled = true;
+
+    setStatus("URUCHAMIANIE KAMERY...", "waiting");
+
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+                facingMode: { ideal: "environment" },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+                frameRate: { ideal: 60 }
+            }
+        });
+
+        video.srcObject = stream;
+
+        await video.play();
+
+        running = true;
+        generation++;
+
+        frameCount = 0;
+        fpsSince = performance.now();
+        lastMediaTime = -1;
+
+        $("stopBtn").disabled = false;
+        $("calibrateBtn").disabled = false;
+
+        invalidateCalibration();
+
+        const track = stream.getVideoTracks()[0];
+
+        track.addEventListener("ended", () => {
+            if (running) {
+                stopCamera();
+                setStatus("UTRACONO OBRAZ Z KAMERY", "detected");
+            }
+        });
+
+        scheduleFrame(generation);
+        requestWakeLock();
+
+        console.log("Ustawienia kamery:", track.getSettings());
+
+    } catch (error) {
+        stopCamera();
+        setStatus("BŁĄD KAMERY: " + error.name, "detected");
+        console.error(error);
+
+    } finally {
+        starting = false;
+    }
+}
+
+function stopCamera() {
+    running = false;
+    generation++;
+
+    if (frameHandle !== null) {
+        if (frameMode === "video" &&
+            typeof video.cancelVideoFrameCallback === "function") {
+            video.cancelVideoFrameCallback(frameHandle);
+        } else {
+            cancelAnimationFrame(frameHandle);
+        }
+    }
+
+    frameHandle = null;
+
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+    }
+
+    video.srcObject = null;
+
+    if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+    }
+
+    state = "OFF";
+    reference = null;
+    clearSince = null;
+
+    zone.classList.remove("detected");
+
+    $("startBtn").disabled = false;
+    $("stopBtn").disabled = true;
+    $("calibrateBtn").disabled = true;
+
+    $("fps").textContent = "0";
+    $("motion").textContent = "0%";
+    $("meterFill").style.width = "0%";
+
+    setStatus("KAMERA WYŁĄCZONA");
+}
+
+function resetRecords() {
+    if (!confirm("Wyczyścić wszystkie pomiary testowe?")) {
+        return;
+    }
+
+    records = [];
+
+    $("counter").textContent = "0";
+    $("history").textContent = "Brak pomiarów";
+}
+
+function exportCSV() {
+    if (!records.length) {
+        alert("Brak pomiarów do eksportu.");
+        return;
+    }
+
+    const rows = [
+        "ID;CZAS;DATA_ISO;EPOCH_MS;ZMIANA_PROC;FPS;MEDIA_TIME;ZRODLO"
+    ];
+
+    records.forEach(r => {
+        rows.push([
+            r.id,
+            r.time,
+            r.iso,
+            r.epoch,
+            r.motion,
+            r.fps,
+            r.mediaTime,
+            r.source
+        ].join(";"));
+    });
+
+    const blob = new Blob(
+        ["\uFEFF" + rows.join("\r\n")],
+        { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "AKR_CHRONO_VISION_" + Date.now() + ".csv";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+$("startBtn").addEventListener("click", startCamera);
+$("stopBtn").addEventListener("click", stopCamera);
+$("calibrateBtn").addEventListener("click", calibrate);
+$("resetBtn").addEventListener("click", resetRecords);
+$("exportBtn").addEventListener("click", exportCSV);
+
+document.addEventListener("visibilitychange", () => {
+    if (running) {
+        invalidateCalibration();
+
+        if (!document.hidden) {
+            requestWakeLock();
+        }
+    }
+});
+
+window.addEventListener("pagehide", stopCamera);
+
+</script>
+
+</body>
+</html>
