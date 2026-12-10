@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AKR CHRONO VISION v0.2 TEST</title>
+<title>AKR CHRONO VISION v0.3 TEST</title>
 
 <style>
 * {
@@ -250,10 +250,10 @@ footer {
 
 <header>
     <h1>AKR CHRONO <span class="red">VISION</span></h1>
-    <div class="version">v0.2 · PROTOTYP TESTOWY</div>
+    <div class="version">v0.3 · PROTOTYP TESTOWY</div>
 </header>
 
-<main><section class="panel"><div id="net">Ładowanie Firebase…</div><input id="email" type="email" value="vision@akr-chrono.test" style="width:100%;padding:10px;margin:6px 0"><input id="pass" type="password" placeholder="Hasło Firebase" style="width:100%;padding:10px;margin:6px 0"><button id="login">ZALOGUJ</button> <button id="logout">WYLOGUJ</button><div id="sync" role="status"></div></section><button id="testPulse" disabled>IMPULS TESTOWY</button>
+<main><section class="panel"><div id="stage">OS: BRAK POTWIERDZENIA</div><div id="net">Ładowanie Firebase…</div><input id="email" type="email" value="vision@akr-chrono.test" style="width:100%;padding:10px;margin:6px 0"><input id="pass" type="password" placeholder="Hasło Firebase" style="width:100%;padding:10px;margin:6px 0"><button id="login">ZALOGUJ</button> <button id="logout">WYLOGUJ</button><div id="sync" role="status"></div></section><button id="testPulse" disabled>IMPULS TESTOWY</button>
 
     <div class="clock" id="clock">00:00:00.000</div>
 
@@ -608,7 +608,8 @@ function saveImpulse(epoch, motion, metadata) {
                    Number.isFinite(metadata.mediaTime)
             ? metadata.mediaTime.toFixed(6)
             : "",
-        source: "CHRONO_VISION_TEST"
+        source: "CHRONO_VISION_TEST",
+        os: window.captureOS ? window.captureOS() : "UNKNOWN"
     };
 
     records.push(record);
@@ -621,7 +622,7 @@ function saveImpulse(epoch, motion, metadata) {
 
     const left = document.createElement("span");
     left.textContent = "#" + records.length +
-                       " · " + record.time;
+                       " · " + record.time + " · " + record.os;
 
     const right = document.createElement("span");
     right.textContent = record.motion + "%";
@@ -880,7 +881,7 @@ function exportCSV() {
     }
 
     const rows = [
-        "ID;CZAS;DATA_ISO;EPOCH_MS;ZMIANA_PROC;FPS;MEDIA_TIME;ZRODLO"
+        "ID;CZAS;DATA_ISO;EPOCH_MS;ZMIANA_PROC;FPS;MEDIA_TIME;ZRODLO;OS"
     ];
 
     records.forEach(r => {
@@ -892,7 +893,7 @@ function exportCSV() {
             r.motion,
             r.fps,
             r.mediaTime,
-            r.source
+            r.source, r.os
         ].join(";"));
     });
 
@@ -948,11 +949,16 @@ const outKey='akr-vision-outbox-v2';let out=[], busy=false, storageOK=true, unce
 try{out=JSON.parse(localStorage.getItem(outKey)||'[]');localStorage.setItem(outKey,JSON.stringify(out));}catch(e){storageOK=false;}
 function show(msg=''){document.getElementById('sync').textContent=(storageOK?'Oczekuje na wysyłkę: '+out.length:'BŁĄD PAMIĘCI – pomiary zagrożone')+(msg?' · '+msg:'');}
 function persist(){try{localStorage.setItem(outKey,JSON.stringify(out));return true;}catch(e){storageOK=false;show('Nie udało się utrwalić kolejki');return false;}}
-window.queueImpulse=r=>{out.push({id:r.id,timestamp:r.epoch});persist();show();flush();};
-async function flush(){if(busy||!authorized||!online||!out.length||uncertain)return;busy=true;try{while(authorized&&online&&out.length){const r=out[0];await db.ref('measurements/'+r.id).set({timestamp:r.timestamp});out.shift();persist();show('Wysłano');}}catch(e){uncertain=true;show('Błąd wysyłki: '+e.code+' – sprawdź pomiar w Firebase przed ponowieniem');}finally{busy=false;}}
+window.queueImpulse=r=>{out.push({id:r.id,timestamp:r.epoch,os:r.os});persist();show();flush();};
+async function flush(){if(busy||!authorized||!online||!out.length||uncertain)return;busy=true;try{while(authorized&&online&&out.length){const r=out[0];await db.ref('measurements/'+r.id).set({timestamp:r.timestamp,os:r.os||'UNKNOWN'});out.shift();persist();show('Wysłano');}}catch(e){uncertain=true;show('Błąd wysyłki: '+e.code+' – sprawdź pomiar w Firebase przed ponowieniem');}finally{busy=false;}}
 function changed(){document.getElementById('testPulse').disabled=!authorized||!storageOK;show();flush();}
 document.getElementById('testPulse').onclick=()=>saveImpulse(Date.now(),0,null);
 const retry=document.createElement('button');retry.textContent='PONÓW WYSYŁKĘ';retry.onclick=()=>{uncertain=false;flush();};document.getElementById('sync').after(retry);
+let stage=null;
+window.captureOS=()=>stage && /^OS[1-6]$/.test(stage.os) ? stage.os : 'UNKNOWN';
+function stageDisplay(){document.getElementById('stage').textContent='OS: '+window.captureOS()+(online?'':' · OFFLINE – sprawdź z CKR');}
+auth.onAuthStateChanged(u=>{db.ref('stage').off();stage=null;stageDisplay();if(u?.uid===expected)db.ref('stage').on('value',snap=>{stage=snap.val();stageDisplay();},()=>{stage=null;stageDisplay();});});
+setInterval(stageDisplay,1000);
 show();
 </script></body>
 </html>
