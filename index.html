@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AKR CHRONO VISION v0.1 TEST</title>
+<title>AKR CHRONO VISION v0.2 TEST</title>
 
 <style>
 * {
@@ -250,10 +250,10 @@ footer {
 
 <header>
     <h1>AKR CHRONO <span class="red">VISION</span></h1>
-    <div class="version">v0.1 · PROTOTYP TESTOWY</div>
+    <div class="version">v0.2 · PROTOTYP TESTOWY</div>
 </header>
 
-<main>
+<main><section class="panel"><div id="net">Ładowanie Firebase…</div><input id="email" type="email" value="vision@akr-chrono.test" style="width:100%;padding:10px;margin:6px 0"><input id="pass" type="password" placeholder="Hasło Firebase" style="width:100%;padding:10px;margin:6px 0"><button id="login">ZALOGUJ</button> <button id="logout">WYLOGUJ</button><div id="sync" role="status"></div></section><button id="testPulse" disabled>IMPULS TESTOWY</button>
 
     <div class="clock" id="clock">00:00:00.000</div>
 
@@ -384,7 +384,7 @@ footer {
     </div>
 
     <div class="panel note">
-        TRYB TESTOWY – BRAK POŁĄCZENIA Z SYSTEMEM AKR.
+        TRYB TESTOWY – OSOBNA BAZA FIREBASE.
         Obraz jest analizowany lokalnie.
         Zdjęcia i nagrania nie są zapisywane.
         Czas pochodzi z zegara telefonu i nie jest
@@ -612,6 +612,7 @@ function saveImpulse(epoch, motion, metadata) {
     };
 
     records.push(record);
+    if (window.queueImpulse) window.queueImpulse(record); else alert("Brak modułu transmisji – pomiar tylko lokalny");
 
     $("counter").textContent = records.length;
 
@@ -862,7 +863,7 @@ function stopCamera() {
 }
 
 function resetRecords() {
-    if (!confirm("Wyczyścić wszystkie pomiary testowe?")) {
+    if (!confirm("Wyczyścić lokalną historię? Kolejka wysyłki i Firebase pozostaną bez zmian.")) {
         return;
     }
 
@@ -933,5 +934,25 @@ window.addEventListener("pagehide", stopCamera);
 
 </script>
 
-</body>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script><script>const cfg={apiKey:"AIzaSyDWNy0qFvP54-N7rYHVl1-963SLR9O2JfI",authDomain:"akr-chrono-test.firebaseapp.com",databaseURL:"https://akr-chrono-test-default-rtdb.europe-west1.firebasedatabase.app",projectId:"akr-chrono-test",appId:"1:907665445018:web:108016243aff62d0600f23"};
+const netEl=document.getElementById('net'); let online=false, authorized=false;
+const app=firebase.initializeApp(cfg), auth=app.auth(), db=app.database();
+const expected='MFBOPZYpJXhlTCt67yAgEoCZKPj1';
+function net(){netEl.textContent=authorized?(online?'POŁĄCZONO Z FIREBASE':'BRAK POŁĄCZENIA – oczekiwanie'):'NIE ZALOGOWANO';}
+document.getElementById('login').onclick=async()=>{try{await auth.signInWithEmailAndPassword(document.getElementById('email').value,document.getElementById('pass').value);document.getElementById('pass').value='';}catch(e){netEl.textContent='Błąd logowania: '+e.code;}};
+document.getElementById('logout').onclick=()=>auth.signOut();
+db.ref('.info/connected').on('value',s=>{online=s.val()===true;net();changed();});
+auth.onAuthStateChanged(u=>{authorized=!!u&&u.uid===expected;net();changed();if(u&&!authorized){auth.signOut();alert('Nieprawidłowe konto dla tego urządzenia');}});
+
+const outKey='akr-vision-outbox-v2';let out=[], busy=false, storageOK=true, uncertain=false;
+try{out=JSON.parse(localStorage.getItem(outKey)||'[]');localStorage.setItem(outKey,JSON.stringify(out));}catch(e){storageOK=false;}
+function show(msg=''){document.getElementById('sync').textContent=(storageOK?'Oczekuje na wysyłkę: '+out.length:'BŁĄD PAMIĘCI – pomiary zagrożone')+(msg?' · '+msg:'');}
+function persist(){try{localStorage.setItem(outKey,JSON.stringify(out));return true;}catch(e){storageOK=false;show('Nie udało się utrwalić kolejki');return false;}}
+window.queueImpulse=r=>{out.push({id:r.id,timestamp:r.epoch});persist();show();flush();};
+async function flush(){if(busy||!authorized||!online||!out.length||uncertain)return;busy=true;try{while(authorized&&online&&out.length){const r=out[0];await db.ref('measurements/'+r.id).set({timestamp:r.timestamp});out.shift();persist();show('Wysłano');}}catch(e){uncertain=true;show('Błąd wysyłki: '+e.code+' – sprawdź pomiar w Firebase przed ponowieniem');}finally{busy=false;}}
+function changed(){document.getElementById('testPulse').disabled=!authorized||!storageOK;show();flush();}
+document.getElementById('testPulse').onclick=()=>saveImpulse(Date.now(),0,null);
+const retry=document.createElement('button');retry.textContent='PONÓW WYSYŁKĘ';retry.onclick=()=>{uncertain=false;flush();};document.getElementById('sync').after(retry);
+show();
+</script></body>
 </html>
