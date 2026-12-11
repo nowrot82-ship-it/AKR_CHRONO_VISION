@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AKR CHRONO VISION v0.3 TEST</title>
+<title>AKR CHRONO VISION v0.4 TEST</title>
 
 <style>
 * {
@@ -250,7 +250,7 @@ footer {
 
 <header>
     <h1>AKR CHRONO <span class="red">VISION</span></h1>
-    <div class="version">v0.3 · PROTOTYP TESTOWY</div>
+    <div class="version">v0.4 · PROTOTYP TESTOWY</div>
 </header>
 
 <main><section class="panel"><div id="stage">OS: BRAK POTWIERDZENIA</div><div id="net">Ładowanie Firebase…</div><input id="email" type="email" value="vision@akr-chrono.test" style="width:100%;padding:10px;margin:6px 0"><input id="pass" type="password" placeholder="Hasło Firebase" style="width:100%;padding:10px;margin:6px 0"><button id="login">ZALOGUJ</button> <button id="logout">WYLOGUJ</button><div id="sync" role="status"></div></section><button id="testPulse" disabled>IMPULS TESTOWY</button>
@@ -419,6 +419,7 @@ let state = "OFF";
 let clearSince = null;
 let records = [];
 let frameCount = 0;
+let lastAnalyzedFrame = -Infinity;
 let fpsSince = performance.now();
 let lastMediaTime = -1;
 let generation = 0;
@@ -637,6 +638,7 @@ function saveImpulse(epoch, motion, metadata) {
 }
 
 function analyzeFrame(now, metadata) {
+    lastAnalyzedFrame = performance.now();
     frameCount++;
 
     const elapsed = now - fpsSince;
@@ -959,6 +961,15 @@ window.captureOS=()=>stage && /^OS[1-6]$/.test(stage.os) ? stage.os : 'UNKNOWN';
 function stageDisplay(){document.getElementById('stage').textContent='OS: '+window.captureOS()+(online?'':' · OFFLINE – sprawdź z CKR');}
 auth.onAuthStateChanged(u=>{db.ref('stage').off();stage=null;stageDisplay();if(u?.uid===expected)db.ref('stage').on('value',snap=>{stage=snap.val();stageDisplay();},()=>{stage=null;stageDisplay();});});
 setInterval(stageDisplay,1000);
+let heartbeatBusy=false;
+async function heartbeat(){
+ if(!authorized||!online||heartbeatBusy)return;
+ heartbeatBusy=true;
+ const live=running&&!document.hidden&&performance.now()-lastAnalyzedFrame<2500&&!!stream?.getVideoTracks().some(t=>t.readyState==='live'&&!t.muted);
+ const mode=!live?'OFF':!reference?'CALIBRATION':state==='ARMED'?'ARMED':state==='DETECTED'?'BLOCKED':'OFF';
+ try{await db.ref('visionStatus').set({at:firebase.database.ServerValue.TIMESTAMP,mode,os:window.captureOS(),pending:out.length,healthy:storageOK&&!uncertain});}catch(e){console.warn('Status VISION:',e.code);}finally{heartbeatBusy=false;}
+}
+setInterval(heartbeat,3000);
 show();
 </script></body>
 </html>
